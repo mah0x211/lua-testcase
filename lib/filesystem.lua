@@ -34,15 +34,16 @@ local getcwd = require('testcase.getcwd')
 --- constants
 local ENOENT = require('errno').ENOENT
 local CWD = assert(getcwd())
+local CWD_PREFIX = trim_suffix(CWD, '/') .. '/'
 
 --- trim_cwd remove CWD prefix from pathname
 --- @param pathname string
 --- @return string pathname
 local function trim_cwd(pathname)
-    if sub(pathname, 1, #CWD) == CWD then
-        return trim_prefix(trim_prefix(pathname, CWD), '/')
+    if pathname == CWD then
+        return ''
     end
-    return pathname
+    return trim_prefix(pathname, CWD_PREFIX)
 end
 
 --- walkdir scans the given pathname recursively and push the name of lua file

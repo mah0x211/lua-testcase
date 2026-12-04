@@ -93,12 +93,118 @@ local function test_getstat()
         type = 'directory',
     })
 
+    -- test that the initial working directory has an empty relative pathname
+    stat, err = fs.getstat(CWD)
+    assert.is_nil(err)
+    assert.equal(stat.pathname, '')
+
     -- test that returns nil
     stat, err = fs.getstat('./foobarbaz')
     assert(not err, err)
     assert(not stat, 'getstat() returns not nil')
 end
 
+local function shell_quote(s)
+    return "'" .. string.gsub(s, "'", "'\\''") .. "'"
+end
+
+local function write_file(pathname, content)
+    local f = assert(io.open(pathname, 'w'))
+    assert(f:write(content))
+    assert(f:close())
+end
+
+local function test_cwd_path_boundaries()
+    local base = os.tmpname()
+    os.remove(base)
+    local ok, err = pcall(function()
+        local status = os.execute('mkdir ' .. shell_quote(base))
+        assert(status == true or status == 0)
+        base = assert(require('testcase.realpath')(base))
+        local project = base .. '/project'
+        local sibling = base .. '/project-other'
+        status = os.execute('mkdir ' .. shell_quote(project) .. ' ' ..
+                                shell_quote(sibling))
+        assert(status == true or status == 0)
+        write_file(project .. '/inside_test.lua', '')
+        write_file(sibling .. '/outside_test.lua', [[
+local testcase = require('testcase')
+function testcase.outside()
+    print('SIBLING_TEST_RAN')
+end
+]])
+
+        local script = base .. '/check.lua'
+        local output_file = base .. '/output.log'
+        write_file(script, string.format([[
+local assert = require('assert')
+local fs = require('testcase.filesystem')
+local project, sibling = %q, %q
+local files, err = fs.getfiles(sibling .. '/outside_test.lua')
+assert.is_nil(err)
+assert.equal(files, {sibling .. '/outside_test.lua'})
+files, err = fs.getfiles(sibling)
+assert.is_nil(err)
+assert.equal(files, {sibling .. '/outside_test.lua'})
+local info = assert(fs.getstat(sibling .. '/outside_test.lua'))
+assert.equal(info.pathname, sibling .. '/outside_test.lua')
+assert.equal(info.dirname, sibling)
+files, err = fs.getfiles(project)
+assert.is_nil(err)
+assert.equal(files, {'inside_test.lua'})
+files, err = fs.getfiles(project .. '/inside_test.lua')
+assert.is_nil(err)
+assert.equal(files, {'inside_test.lua'})
+]], project, sibling))
+        status = os.execute('cd ' .. shell_quote(project) .. ' && lua ' ..
+                                shell_quote(script) .. ' > ' ..
+                                shell_quote(output_file) .. ' 2>&1')
+        local f = assert(io.open(output_file))
+        local output = assert(f:read('*a'))
+        assert(f:close())
+        assert(status == true or status == 0, output)
+
+        write_file(script, string.format([[
+local assert = require('assert')
+local fs = require('testcase.filesystem')
+local files, err = fs.getfiles(%q)
+assert.is_nil(err)
+assert.equal(files, {%q})
+assert.equal(assert(fs.getstat('/')).pathname, '')
+]], project .. '/inside_test.lua',
+                        string.sub(project, 2) .. '/inside_test.lua'))
+        status = os.execute('cd / && lua ' .. shell_quote(script) .. ' > ' ..
+                                shell_quote(output_file) .. ' 2>&1')
+        f = assert(io.open(output_file))
+        output = assert(f:read('*a'))
+        assert(f:close())
+        assert(status == true or status == 0, output)
+
+        status = os.execute('cd ' .. shell_quote(project) .. ' && lua ' ..
+                                shell_quote(CWD .. '/bin/testcase.lua') ..
+                                ' ' .. shell_quote(sibling) .. ' > ' ..
+                                shell_quote(output_file) .. ' 2>&1')
+        f = assert(io.open(output_file))
+        output = assert(f:read('*a'))
+        assert(f:close())
+        assert(status == true or status == 0, output)
+        assert.match(output, 'SIBLING_TEST_RAN')
+    end)
+    for _, suffix in ipairs({
+        '/check.lua',
+        '/output.log',
+        '/project/inside_test.lua',
+        '/project-other/outside_test.lua',
+        '/project',
+        '/project-other',
+        '',
+    }) do
+        os.remove(base .. suffix)
+    end
+    assert(ok, err)
+end
+
 test_chdir()
 test_getfiles()
 test_getstat()
+test_cwd_path_boundaries()
