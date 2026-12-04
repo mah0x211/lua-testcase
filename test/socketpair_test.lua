@@ -53,7 +53,8 @@ local function test_recv_and_send_buffer()
     assert.is_uint(n)
 
     -- test that set recv buffer size and return previous value
-    local newsize = 1024 * 2
+    -- NOTE: use a size above the minimum send buffer size on linux (4608)
+    local newsize = 1024 * 4
     assert.equal(s:recvbuf(newsize), n)
     n = s:recvbuf()
     -- NOTE: the kernel may double the size of the buffer on linux
@@ -75,6 +76,23 @@ local function test_recv_and_send_buffer()
     else
         assert.equal(n, newsize)
     end
+end
+
+local function test_buffers_are_independent()
+    local s, _ = assert(socketpair())
+
+    -- test that send and receive buffer sizes are set independently
+    local rcvsize = 1024 * 4
+    local sndsize = 1024 * 16
+    assert(s:recvbuf(rcvsize))
+    assert(s:sendbuf(sndsize))
+    -- NOTE: the kernel may double the size of the buffer on linux
+    local n = s:recvbuf()
+    assert(n == rcvsize or n == rcvsize * 2,
+           'recvbuf ' .. tostring(n) .. ' is not ' .. rcvsize)
+    n = s:sendbuf()
+    assert(n == sndsize or n == sndsize * 2,
+           'sendbuf ' .. tostring(n) .. ' is not ' .. sndsize)
 end
 
 local function test_return_again()
@@ -152,6 +170,7 @@ test_new()
 test_fd()
 test_nonblock()
 test_recv_and_send_buffer()
+test_buffers_are_independent()
 test_return_again()
 test_read_write_close()
 test_shutdown()
