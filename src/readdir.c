@@ -54,6 +54,7 @@ static int readdir_lua(lua_State *L)
             return 1;
         }
 
+        lua_pop(L, 1);
         errno = 0;
     }
     closedir(dir);

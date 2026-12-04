@@ -40,6 +40,7 @@ local function test_getfiles()
         './test/getpid_test.lua',
         './test/iohook_test.lua',
         './test/printer_test.lua',
+        './test/readdir_test.lua',
         './test/registry_test.lua',
         './test/rlimit_test.lua',
         './test/runner_test.lua',
