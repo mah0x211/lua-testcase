@@ -193,6 +193,8 @@ local ok, err = close(fd)
 - `ok:boolean`: `true` on success, `false` on failure.
 - `err:error|nil`: Error object on failure.
 
+When a Lua file object is passed, only its file descriptor is closed and the file object stays open, to simulate a descriptor closed externally. Subsequent I/O on the file object, including `file:close()`, fails with `EBADF`, and never reaches another file that reuses the descriptor number. This depends on the internals of the C library and is supported with glibc, macOS and FreeBSD; with other C libraries, such as musl, it returns `false` and `ENOTSUP` without closing anything.
+
 ---
 
 ## proc, err, again = testcase.fork()

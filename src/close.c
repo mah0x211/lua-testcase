@@ -29,31 +29,56 @@
 #include <stdio.h>
 #include <unistd.h>
 
-static inline FILE **checkfilep(lua_State *L, int idx)
+// the descriptor field of FILE, where the C library exposes it
+#if defined(__GLIBC__)
+# define FILE_FD(fp) ((fp)->_fileno)
+#elif defined(__APPLE__) || defined(__FreeBSD__)
+# define FILE_FD(fp) ((fp)->_file)
+#endif
+
+// returns NULL if the file handle is closed
+static inline FILE *checkfile(lua_State *L, int idx)
 {
 #if LUA_VERSION_NUM >= 502
+    // a closed stream keeps the pointer to the freed FILE and has no closef
     luaL_Stream *stream =
         (luaL_Stream *)luaL_checkudata(L, idx, LUA_FILEHANDLE);
-    return &stream->f;
+    return stream->closef ? stream->f : NULL;
 #else
-    return (FILE **)luaL_checkudata(L, idx, LUA_FILEHANDLE);
+    return *(FILE **)luaL_checkudata(L, idx, LUA_FILEHANDLE);
 #endif
 }
 
 static int close_lua(lua_State *L)
 {
-    int fd = -1;
+    FILE *fp = NULL;
+    int fd   = -1;
+    int rc   = 0;
 
     if (lua_isnumber(L, 1)) {
         fd = luaL_checkinteger(L, 1);
-    } else {
-        FILE **fp = checkfilep(L, 1);
-        if (*fp) {
-            fd = fileno(*fp);
-        }
+    } else if ((fp = checkfile(L, 1))) {
+#if defined(FILE_FD)
+        fd = fileno(fp);
+#else
+        // the descriptor cannot be detached from the FILE
+        lua_pushboolean(L, 0);
+        lua_errno_new(L, ENOTSUP, "close");
+        return 2;
+#endif
     }
 
-    if (close(fd) == 0) {
+    rc = close(fd);
+#if defined(FILE_FD)
+    if (fp) {
+        // keep the file handle open while its I/O fails as if the descriptor
+        // was closed externally, and prevent fclose() from closing the number
+        // after another file reuses it. -1 is not used because glibc treats it
+        // as already closed and fclose() fails without setting errno.
+        FILE_FD(fp) = -2;
+    }
+#endif
+    if (rc == 0) {
         lua_pushboolean(L, 1);
         return 1;
     }
