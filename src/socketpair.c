@@ -153,7 +153,7 @@ static inline int sockbuf(lua_State *L, int sockopt)
 
 static int sendbuf_lua(lua_State *L)
 {
-    return sockbuf(L, SO_RCVBUF);
+    return sockbuf(L, SO_SNDBUF);
 }
 
 static int recvbuf_lua(lua_State *L)
