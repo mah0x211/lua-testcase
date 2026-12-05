@@ -80,6 +80,13 @@ build = {
             },
         },
         ["testcase.getpid"] = "src/getpid.c",
+        ["testcase.nonblock"] = {
+            sources = "src/nonblock.c",
+            incdirs = {
+                "$(DEP_ERRNO_INCDIR)",
+                "$(DEP_ERROR_INCDIR)",
+            },
+        },
         ["testcase.nosigchld"] = "src/nosigchld.c",
         ["testcase.nosigpipe"] = "src/nosigpipe.c",
         ["testcase.readdir"] = {

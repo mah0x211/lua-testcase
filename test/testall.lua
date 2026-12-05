@@ -16,6 +16,7 @@ local TESTFILES = {
     'test/getopts_test.lua',
     'test/getpid_test.lua',
     'test/iohook_test.lua',
+    'test/nonblock_test.lua',
     'test/printer_test.lua',
     'test/readdir_test.lua',
     'test/registry_test.lua',
