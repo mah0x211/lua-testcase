@@ -338,6 +338,27 @@ local pid = getpid()
 
 ---
 
+## prev, err = testcase.nonblock(fd [, enabled])
+
+Gets or sets the `O_NONBLOCK` flag of a file descriptor via `fcntl(2)`.
+
+```lua
+local nonblock = require('testcase.nonblock')
+local prev, err = nonblock(fd, true)
+```
+
+**Parameters**
+
+- `fd:integer|file`: File descriptor integer or a Lua file object.
+- `enabled:boolean` *(optional)*: New flag value. If omitted, the flag is not changed.
+
+**Returns**
+
+- `prev:boolean|nil`: `O_NONBLOCK` state before the call, `nil` on failure.
+- `err:error|nil`: Error object on failure.
+
+---
+
 ## ok, err = testcase.nosigchld(enabled)
 
 Installs or restores a no-op `SIGCHLD` handler. The handler is installed without `SA_RESTART` so that blocking system calls such as `poll(2)` return `EINTR` when a child process changes state, rather than being restarted transparently.
